@@ -1,0 +1,9 @@
+[package]
+name = "draw_poker_hands"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+colored_text = "0.3.0"
+itertools = "0.14.0"
+rand = "0.10.0"
