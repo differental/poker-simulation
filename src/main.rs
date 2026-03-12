@@ -538,7 +538,10 @@ fn get_blackjack_card_value(card: &PokerCard) -> BlackjackCardValue {
     }
 }
 
-fn run_blackjack(num_decks: u8, _auto_run: bool) {
+/*
+auto_run implements basic strategy. System does not support surrender or splitting
+*/
+fn run_blackjack(num_decks: u8, auto_run: bool) {
     let mut rng = rand::rng();
 
     let mut deck = Vec::<PokerCard>::with_capacity(52 * num_decks as usize);
@@ -548,6 +551,7 @@ fn run_blackjack(num_decks: u8, _auto_run: bool) {
     deck.shuffle(&mut rng);
 
     let mut player_net = 0f64;
+    let mut count_games = 0;
 
     loop {
         if deck.len() <= 20 {
@@ -593,11 +597,8 @@ fn run_blackjack(num_decks: u8, _auto_run: bool) {
                 round_net_change = -1.0;
             }
             (false, false) => {
-                println!(
-                    "{} against a {}",
-                    player_total,
-                    get_blackjack_card_value(&dealer_cards[0])
-                );
+                let dealer_upcard_value = get_blackjack_card_value(&dealer_cards[0]);
+                println!("{} against a {}", player_total, dealer_upcard_value);
 
                 let mut player_busted = false;
 
@@ -605,9 +606,51 @@ fn run_blackjack(num_decks: u8, _auto_run: bool) {
                     println!("Action: \n(H)it, (S)tand, (D)ouble");
 
                     let mut input = String::new();
-                    io::stdin()
-                        .read_line(&mut input)
-                        .expect("Failed to read line");
+                    if auto_run {
+                        if player_total.aces >= 1 && player_total.value <= 11 {
+                            // Softs
+                            input = match (player_total.value - 1, dealer_upcard_value.value) {
+                                (1..=3, 1..=4) => "H".to_owned(),
+                                (1..=3, 5..=6) => "D".to_owned(),
+                                (1..=3, 7..=10) => "H".to_owned(),
+                                (4..=5, 1..=3) => "H".to_owned(),
+                                (4..=5, 4..=6) => "D".to_owned(),
+                                (4..=5, 7..=10) => "H".to_owned(),
+                                (6, 1..=2) => "H".to_owned(),
+                                (6, 3..=6) => "D".to_owned(),
+                                (6, 7..=10) => "H".to_owned(),
+                                (7, 1) => "H".to_owned(),
+                                (7, 2..=6) => "D".to_owned(),
+                                (7, 7..=8) => "S".to_owned(),
+                                (7, 9..=10) => "H".to_owned(),
+                                (8, 6) => "D".to_owned(),
+                                (8, _) => "S".to_owned(),
+                                (9..=10, _) => "S".to_owned(),
+                                (_, _) => unreachable!(),
+                            }
+                        } else {
+                            // Hards (No aces, or aces must be treated as one)
+                            input = match (player_total.value, dealer_upcard_value.value) {
+                                (4..=8, _) => "H".to_owned(),
+                                (9, 3..=6) => "D".to_owned(),
+                                (9, _) => "H".to_owned(),
+                                (10, 2..=9) => "D".to_owned(),
+                                (10, _) => "H".to_owned(),
+                                (11, _) => "D".to_owned(),
+                                (12, 4..=6) => "S".to_owned(),
+                                (12, _) => "H".to_owned(),
+                                (13..=16, 2..=6) => "S".to_owned(),
+                                (13..=16, _) => "H".to_owned(),
+                                (17..=21, _) => "S".to_owned(),
+                                (_, _) => unreachable!(),
+                            }
+                        }
+                        println!("Basic strategy: {}", input);
+                    } else {
+                        io::stdin()
+                            .read_line(&mut input)
+                            .expect("Failed to read line");
+                    }
 
                     match input.trim() {
                         "H" => {
@@ -721,12 +764,17 @@ fn run_blackjack(num_decks: u8, _auto_run: bool) {
         }
 
         player_net += round_net_change;
-        println!("Net change this round: {round_net_change}, Current overall: {player_net}");
+        count_games += 1;
+        println!(
+            "Net change this round: {round_net_change}, Current overall: {player_net} (over {count_games} rounds)"
+        );
 
-        let mut input = String::new();
-        io::stdin()
-            .read_line(&mut input)
-            .expect("Failed to read line");
+        if !auto_run || count_games % 10000 == 0 {
+            let mut input = String::new();
+            io::stdin()
+                .read_line(&mut input)
+                .expect("Failed to read line");
+        }
     }
 }
 
