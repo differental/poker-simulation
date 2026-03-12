@@ -72,30 +72,13 @@ impl Display for Value {
     }
 }
 
-use colored_text::Colorize;
-
 impl Display for PokerCard {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.suit {
-            Suit::Spade => write!(
-                f,
-                "{} {}",
-                self.suit.white().bold(),
-                self.value.white().bold()
-            ),
-            Suit::Diamond => write!(
-                f,
-                "{} {}",
-                self.suit.blue().bold(),
-                self.value.blue().bold()
-            ),
-            Suit::Club => write!(
-                f,
-                "{} {}",
-                self.suit.green().bold(),
-                self.value.green().bold()
-            ),
-            Suit::Heart => write!(f, "{} {}", self.suit.red().bold(), self.value.red().bold()),
+            Suit::Spade => write!(f, "\x1b[1;37m{} {}\x1b[0m", self.suit, self.value),
+            Suit::Diamond => write!(f, "\x1b[1;34m{} {}\x1b[0m", self.suit, self.value),
+            Suit::Club => write!(f, "\x1b[1;32m{} {}\x1b[0m", self.suit, self.value),
+            Suit::Heart => write!(f, "\x1b[1;31m{} {}\x1b[0m", self.suit, self.value),
         }
         //write!(f, "{} {}", self.suit, self.value)
     }
@@ -581,8 +564,8 @@ fn run_blackjack(num_decks: u8, auto_run: bool) {
         let player_blackjack = player_total == BlackjackCardValue { value: 11, aces: 1 };
         let dealer_blackjack = dealer_total == BlackjackCardValue { value: 11, aces: 1 };
 
-        println!("Your cards are: {} {}", player_cards[0], player_cards[1]);
-        println!("Dealer's first card is: {}", dealer_cards[0]);
+        println!("Your cards are: {:?}", player_cards);
+        println!("Dealer's top card is: {}", dealer_cards[0]);
 
         match (player_blackjack, dealer_blackjack) {
             (true, false) => {
@@ -652,6 +635,8 @@ fn run_blackjack(num_decks: u8, auto_run: bool) {
                             .expect("Failed to read line");
                     }
 
+                    input.make_ascii_uppercase();
+
                     match input.trim() {
                         "H" => {
                             /* if player_doubled {
@@ -705,7 +690,7 @@ fn run_blackjack(num_decks: u8, auto_run: bool) {
                         .unwrap();
 
                     println!(
-                        "Player action completed.\nYour cards: {:?}\nYour total is {}",
+                        "Player action completed.\nYour cards: {:?} (Total:  {})",
                         player_cards, player_value
                     );
 
@@ -737,7 +722,10 @@ fn run_blackjack(num_decks: u8, auto_run: bool) {
                         dealer_aces_back += dealer_add.aces;
                     }
 
-                    println!("Dealer's cards: {:?}", dealer_cards);
+                    println!(
+                        "Dealer's cards: {:?} (Total: {})",
+                        dealer_cards, dealer_value
+                    );
 
                     if dealer_busted {
                         println!("Dealer busts! You win the pot.");
@@ -771,11 +759,18 @@ fn run_blackjack(num_decks: u8, auto_run: bool) {
 
         if !auto_run || count_games % 10000 == 0 {
             let mut input = String::new();
+            println!("Continue? (Y/N)");
             io::stdin()
                 .read_line(&mut input)
                 .expect("Failed to read line");
+
+            if input.trim().eq_ignore_ascii_case("n") {
+                break;
+            }
         }
     }
+
+    println!("\nOverall stats: {player_net} over {count_games} rounds.");
 }
 
 fn check_poker_hand(cards: &[PokerCard]) -> PokerHand {
@@ -971,7 +966,7 @@ fn run_poker(num_players: u8, auto_run: bool) {
         for _ in 0..(num_players as usize) {
             player_cards.push(vec![deck.pop().unwrap(), deck.pop().unwrap()]);
         }
-        println!("Your cards: {} {}", player_cards[0][0], player_cards[0][1]);
+        println!("Your cards: {:?}", player_cards[0]);
 
         let mut folded = false;
 
@@ -982,7 +977,7 @@ fn run_poker(num_players: u8, auto_run: bool) {
                 .read_line(&mut input)
                 .expect("Failed to read line");
 
-            folded = input.trim() == "Y";
+            folded = input.trim().eq_ignore_ascii_case("y");
         }
 
         let community_cards = vec![
@@ -993,14 +988,7 @@ fn run_poker(num_players: u8, auto_run: bool) {
             deck.pop().unwrap(),
         ];
 
-        println!(
-            "Community cards: {} {} {} {} {}",
-            community_cards[0],
-            community_cards[1],
-            community_cards[2],
-            community_cards[3],
-            community_cards[4]
-        );
+        println!("Community cards: {:?}", community_cards);
 
         if !auto_run && !folded {
             println!("Fold? (Y/N)");
@@ -1009,12 +997,12 @@ fn run_poker(num_players: u8, auto_run: bool) {
                 .read_line(&mut input)
                 .expect("Failed to read line");
 
-            folded = input.trim() == "Y";
+            folded = input.trim().eq_ignore_ascii_case("y");
         }
 
         println!("Player cards:");
         for (i, player_cards) in player_cards.iter().enumerate() {
-            println!("#{i}: {} {}", player_cards[0], player_cards[1]);
+            println!("#{i}: {:?}", player_cards);
         }
 
         let mut winner: (Vec<u8>, PokerHand, u32) = (
@@ -1068,7 +1056,7 @@ fn run_poker(num_players: u8, auto_run: bool) {
                 .read_line(&mut input)
                 .expect("Failed to read line");
 
-            if input.trim() != "Y" {
+            if input.trim().eq_ignore_ascii_case("n") {
                 break;
             }
         }
@@ -1087,14 +1075,19 @@ fn main() {
             .expect("Failed to read line");
 
         let option = input.trim().parse::<u8>().unwrap();
+        input.clear();
 
-        let auto_run = true;
+        println!("Autorun? (Y/N)");
+
+        io::stdin()
+            .read_line(&mut input)
+            .expect("Failed to read line");
+
+        let auto_run = input.trim().eq_ignore_ascii_case("y");
 
         if (11..=16).contains(&option) {
-            // blackjack
             run_blackjack(option - 10, auto_run);
         } else if (2..=8).contains(&option) {
-            // poker
             run_poker(option, auto_run);
         } else {
             eprintln!("Error: Invalid option {option}");
