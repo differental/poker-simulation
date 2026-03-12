@@ -1,3 +1,3 @@
-# Poker Bot
+# Simulate Poker
 
-Play poker or blackjack alone...
+Draw some hands for poker or blackjack alone, and without involving real money.
