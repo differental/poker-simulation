@@ -16,7 +16,7 @@ enum Suit {
     Club,
 }
 
-const SUITS: [Suit; 4] = [Suit::Spade, Suit::Diamond, Suit::Heart, Suit::Club];
+// const SUITS: [Suit; 4] = [Suit::Spade, Suit::Diamond, Suit::Heart, Suit::Club];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Value {
@@ -793,18 +793,14 @@ fn check_poker_hand(cards: &[PokerCard]) -> PokerHand {
         match unique_values.len() {
             5 => {
                 // Flushes or straights
-                let (mut straight_high, mut is_flush): (Option<Value>, bool) = (None, false);
+                let mut straight_high: Option<Value> = None;
                 if unique_values[4] - unique_values[0] == 4 {
                     straight_high = Some(unique_values[4].into());
                 } else if unique_values == [2, 3, 4, 5, 14] {
                     straight_high = Some(5u8.into())
                 }
 
-                for suit in SUITS {
-                    if cards.iter().filter(|c| c.suit == suit).count() == 5 {
-                        is_flush = true;
-                    }
-                }
+                let is_flush = cards.iter().all(|c| c.suit == cards[0].suit);
 
                 if let Some(straight_high) = straight_high
                     && is_flush
